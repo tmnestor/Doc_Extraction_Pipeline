@@ -11,8 +11,8 @@ import pytest
 
 from common.sheet_finder import (
     FinderParams,
-    _cut_paper,
     PaperSheet,
+    _cut_paper,
     find_sheet_by_paper,
     find_sheets,
     print_marks,
@@ -197,7 +197,7 @@ def test_the_same_photograph_always_gives_the_same_corners() -> None:
 
 
 def test_a_sheet_is_warped_upright_at_its_own_size() -> None:
-    photo, (true,) = _photo(9, [(450, 320, 17.0)])
+    photo, (_true,) = _photo(9, [(450, 320, 17.0)])
     (sheet,) = find_sheets(photo, PARAMS)
 
     upright = warp_upright(photo, sheet.quad, (255, 255, 255))

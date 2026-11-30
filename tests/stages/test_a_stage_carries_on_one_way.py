@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from bench import AN_ENGINE_ON_EACH_CARD, ONE_ENGINE, Bench, Stopped, run_settings
+
 from common.stage_settings import StageSettings
 from common.stage_timing import read_stage_timings
 from stages.carry_on import Work, carry_on

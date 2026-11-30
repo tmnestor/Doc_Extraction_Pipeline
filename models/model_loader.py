@@ -21,7 +21,6 @@ from models.backends.vllm_backend import VllmBackend
 from models.orchestrator import DocumentOrchestrator
 from models.registry import VllmSpec
 
-
 # The same for every model. False: the engine compiles CUDA graphs when it starts, a slower start and
 # faster reading, which is the right trade for a run of more than a few pages.
 ENFORCE_EAGER = False

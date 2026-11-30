@@ -313,6 +313,30 @@ def desk_distances(rgb: np.ndarray, params: FinderParams) -> tuple[np.ndarray, n
     return lit, shaded, sigma
 
 
+def dark_marks(grey: np.ndarray, params: FinderParams) -> np.ndarray:
+    """Every mark darker than its surroundings, print or not: 255 where dark.
+
+    Args:
+        grey: The working copy in grey, uint8 (H, W).
+        params: The finder's parameters.
+    """
+    return cv2.adaptiveThreshold(
+        grey,
+        255,
+        cv2.ADAPTIVE_THRESH_MEAN_C,
+        cv2.THRESH_BINARY_INV,
+        params.mark_block_px,
+        params.mark_darker_by,
+    )
+
+
+# A dark mark could be a letter when it is this many pixels long and holds this much ink; fewer than
+# LETTER_MIN_COUNT such marks is too few to say anything about the print.
+LETTER_PX = (4, 60)
+LETTER_MIN_AREA = 6
+LETTER_MIN_COUNT = 20
+
+
 def print_marks(grey: np.ndarray, params: FinderParams) -> tuple[np.ndarray, float]:
     """Small dark marks that could be print, and the typical height of one.
 
@@ -324,20 +348,15 @@ def print_marks(grey: np.ndarray, params: FinderParams) -> tuple[np.ndarray, flo
         A mask of the marks (255 where print), and the median height of a letter-sized mark in pixels, or 0.0
         when too few are found to say.
     """
-    ink = cv2.adaptiveThreshold(
-        grey,
-        255,
-        cv2.ADAPTIVE_THRESH_MEAN_C,
-        cv2.THRESH_BINARY_INV,
-        params.mark_block_px,
-        params.mark_darker_by,
-    )
+    ink = dark_marks(grey, params)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
     heights = stats[1:, cv2.CC_STAT_HEIGHT]
     widths = stats[1:, cv2.CC_STAT_WIDTH]
     areas = stats[1:, cv2.CC_STAT_AREA]
-    letter = (heights >= 4) & (heights <= 60) & (widths >= 2) & (areas >= 6)
-    if letter.sum() < 20:
+    letter = (
+        (heights >= LETTER_PX[0]) & (heights <= LETTER_PX[1]) & (widths >= 2) & (areas >= LETTER_MIN_AREA)
+    )
+    if letter.sum() < LETTER_MIN_COUNT:
         return np.zeros_like(ink), 0.0
     text_height = float(np.median(heights[letter]))
     longest = np.maximum(heights, widths)
@@ -388,7 +407,7 @@ def _row_fits(marks: np.ndarray, text_height: float, params: FinderParams) -> tu
     angles: list[float] = []
     lengths: list[float] = []
     if text_height > 0:
-        join = max(int(round(params.text_join_heights * text_height)), 2)
+        join = max(round(params.text_join_heights * text_height), 2)
         strips = cv2.morphologyEx(marks, cv2.MORPH_CLOSE, np.ones((1, join), np.uint8))
         count, labels, stats, _ = cv2.connectedComponentsWithStats(strips, connectivity=8)
         for label in range(1, count):
@@ -504,7 +523,7 @@ def sheet_regions(small: np.ndarray, text_height: float, params: FinderParams) -
     on_border[0], on_border[-1], on_border[:, 0], on_border[:, -1] = 1, 1, 1, 1
     desk |= on_border & shadow_or_desk
     for _ in range(2):
-        for _ in range(max(int(round(reach)), 1)):
+        for _ in range(max(round(reach), 1)):
             desk = cv2.dilate(desk, cross) & shadow_or_desk | desk
         desk = joined(desk, lit_desk | desk)
     not_desk = (desk == 0).astype(np.uint8)
@@ -822,7 +841,7 @@ def find_sheet_by_paper(
     marks, text_height = print_marks(cv2.cvtColor(small, cv2.COLOR_RGB2GRAY), params)
     if text_height <= 0:
         return None
-    join = max(3, int(round(params.paper_join_heights * text_height)) | 1)
+    join = max(3, round(params.paper_join_heights * text_height) | 1)
     blocks = cv2.morphologyEx(marks, cv2.MORPH_CLOSE, np.ones((join, join), np.uint8))
     count, labels, stats, _ = cv2.connectedComponentsWithStats(blocks, connectivity=8)
     if count < 2:
@@ -888,7 +907,7 @@ def find_sheet_by_paper(
     # First pass: paper near the print (and inside the box), surroundings elsewhere, each only "probably".
     mask = np.full((h, w), cv2.GC_PR_BGD, np.uint8)
     if in_box is None:
-        grow = max(3, int(round(2 * text_height)) | 1)
+        grow = max(3, round(2 * text_height) | 1)
         mask[cv2.dilate(seed, np.ones((grow, grow), np.uint8)) > 0] = cv2.GC_PR_FGD
     else:
         mask[(in_box > 0) | (seed > 0)] = cv2.GC_PR_FGD
@@ -949,8 +968,8 @@ def warp_upright(rgb: np.ndarray, quad: np.ndarray, fill_rgb: tuple[int, int, in
         The upright sheet, uint8.
     """
     tl, tr, br, bl = quad.astype(np.float32)
-    width = max(int(round(max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl)))), 1)
-    height = max(int(round(max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl)))), 1)
+    width = max(round(float(max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl)))), 1)
+    height = max(round(float(max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl)))), 1)
     target = np.array([[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]], dtype=np.float32)
     transform = cv2.getPerspectiveTransform(quad.astype(np.float32), target)
     return cv2.warpPerspective(

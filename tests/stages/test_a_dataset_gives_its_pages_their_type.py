@@ -12,9 +12,8 @@ The pages are blank images made by the bench, and every reply is invented.
 from pathlib import Path
 
 import pytest
+from bench import AN_ENGINE_ON_EACH_CARD, ONE_ENGINE, Bench, run_settings
 
-from bench import AN_ENGINE_ON_EACH_CARD, ONE_ENGINE, Bench
-from bench import run_settings
 from common.stage_timing import read_stage_timings
 from stages import classify
 from stages.io import read_jsonl

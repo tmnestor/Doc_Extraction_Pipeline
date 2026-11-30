@@ -28,7 +28,6 @@ from common import extraction_batching, vllm_dp  # noqa: E402
 from stages.classify import classify_pages  # noqa: E402
 from stages.extract import extract_pages  # noqa: E402
 
-
 KINDS = ("bank_statement", "invoice", "receipt")
 MEASUREMENTS = ("processing_time", "gpu_id")
 

@@ -411,7 +411,6 @@ def run(output_dir: Path, checked: Checked, *, timing: Path | None = None) -> Pa
     images_dir = output_dir / IMAGES_DIR
     images_dir.mkdir(parents=True, exist_ok=True)
     records_path = output_dir / RECORDS_FILE
-    order = [photograph.name for photograph in photographs]
 
     def asked_again(records: list[dict[str, Any]]) -> None:
         _remove_the_images_of(records, images_dir)

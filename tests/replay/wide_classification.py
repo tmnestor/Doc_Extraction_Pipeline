@@ -61,8 +61,10 @@ def forms(columns: str, paid: str, rows: str, travel: str) -> Iterator[tuple[str
     yield "bold_labels", f"**COLUMNS**: {columns}\n**PAID**: {paid}\n**ROWS**: {rows}\n**TRAVEL**: {travel}"
     yield (
         "headings",
-        f"### 1. COLUMNS\n```\n{columns}\n```\n### 2. PAID\nAnswer YES or NO.\n{paid}\n"
-        f"### 3. ROWS\n{rows}\n### 4. TRAVEL\nAnswer YES or NO. The answer is {travel}",
+        (
+            f"### 1. COLUMNS\n```\n{columns}\n```\n### 2. PAID\nAnswer YES or NO.\n{paid}\n"
+            f"### 3. ROWS\n{rows}\n### 4. TRAVEL\nAnswer YES or NO. The answer is {travel}"
+        ),
     )
     yield (
         "thinking_first",
@@ -96,7 +98,7 @@ def replies() -> list[tuple[str, str]]:
     for number, (name, reply) in enumerate(recorded):
         if number % 12:
             continue
-        columns, paid, rows, travel = answers(reply)
+        columns, _paid, rows, _travel = answers(reply)
         other_columns = answers(recorded[(number + 7) % len(recorded)][1])[0]
         for use_columns, columns_name in ((columns, "own"), (other_columns, "other"), ("NONE", "none")):
             for use_paid in ("YES", "NO"):

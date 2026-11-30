@@ -27,7 +27,6 @@ from common.field_schema import get_field_schema
 from common.stage_settings import StageSettings, resolve
 from models.registry import get_model
 
-
 logger = logging.getLogger("stages")
 
 REPOSITORY = Path(__file__).resolve().parent.parent

@@ -13,3 +13,8 @@ ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 108
+
+[tool.ruff.lint]
+# Ruff 0.17 leaves E402 out of its default rules and 0.15 includes it, and the tests carry noqa comments
+# for it. Selecting it here makes both versions read those comments the same way.
+extend-select = ["E402"]

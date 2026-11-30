@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from bench import AN_ENGINE_ON_EACH_CARD, ONE_ENGINE, Bench
+
 from common import classification
 from common.errors import ConfigError
 from common.pipeline_ops import check_prompts

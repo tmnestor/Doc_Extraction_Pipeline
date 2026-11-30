@@ -21,8 +21,8 @@ from queue import Empty
 from typing import Any, Protocol
 
 from common.cards import cards_to_use
-from common.errors import ConfigError
 from common.engine_calls import StageStopped
+from common.errors import ConfigError
 from common.stage_settings import StageSettings
 
 logger = logging.getLogger(__name__)
@@ -270,6 +270,6 @@ def _worker(
         # A setting that cannot be used, or an engine that has stopped answering, is handed to the
         # parent as it is, so that the run ends with its reason, as it would have had the parent met it.
         result_queue.put((gpu_id, _FAILED, err))
-    except Exception:
+    except Exception:  # noqa: BLE001  whatever stops a worker is sent to the parent, with its traceback
         tb = traceback.format_exc()
         result_queue.put((gpu_id, _FAILED, RuntimeError(f"GPU {gpu_id} worker failed:\n{tb}")))

@@ -21,8 +21,8 @@ from pathlib import Path
 from typing import Any
 
 from common import extraction_batching
-from common.errors import ConfigError
 from common.engine_calls import EngineWatch, in_engine_calls
+from common.errors import ConfigError
 from common.field_schema import get_field_schema
 from common.pipeline_ops import check_processor
 from common.stage_settings import StageSettings

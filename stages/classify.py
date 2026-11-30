@@ -13,10 +13,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from common.classification import BY_THE_DATASET
-from common.errors import ConfigError
-from common.engine_calls import EngineWatch, Outcome, groups_of, in_engine_calls
 from common import extraction_batching
+from common.classification import BY_THE_DATASET
+from common.engine_calls import EngineWatch, Outcome, groups_of, in_engine_calls
+from common.errors import ConfigError
 from common.field_schema import get_field_schema
 from common.pipeline_ops import check_processor
 from common.stage_settings import StageSettings

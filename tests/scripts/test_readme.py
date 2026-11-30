@@ -3,8 +3,8 @@
 import re
 from pathlib import Path
 
-import models.registry as registry
 from common import stage_settings
+from models import registry
 
 REPO = Path(__file__).resolve().parents[2]
 README = (REPO / "README.md").read_text()

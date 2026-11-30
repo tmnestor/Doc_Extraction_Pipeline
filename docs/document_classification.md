@@ -71,9 +71,9 @@ flowchart TD
 
 ```python
 {
-    "document_type": "RECEIPT",      # canonical label (UPPERCASE)
-    "confidence": 1.0,               # 1.0 ok · 0.1 for a page that could not be asked about
-    "raw_response": "...",           # full model text, kept for audit
+    "document_type": "RECEIPT",  # canonical label (UPPERCASE)
+    "confidence": 1.0,  # 1.0 ok · 0.1 for a page that could not be asked about
+    "raw_response": "...",  # full model text, kept for audit
     "prompt_used": "detection",
 }
 ```

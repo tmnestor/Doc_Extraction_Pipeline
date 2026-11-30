@@ -1,4 +1,4 @@
-"""Raw VLM prompt/response trace -- one JSONL line per extraction call.
+"""Raw VLM prompt/response trace: one JSONL line per extraction call.
 
 Single-seam observability: ``VllmBackend`` records every ``generate()`` call here, so the trace covers *every* extraction
 prompt across *every* pipeline (classify, extract) without per-stage plumbing.
@@ -14,11 +14,16 @@ Disabled by default: with no sink configured, ``record()`` is a cheap no-op.
 import contextvars
 import json
 import threading
+from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
-_CTX: contextvars.ContextVar[dict[str, Any]] = contextvars.ContextVar("prompt_trace_ctx", default={})
+# The default is read-only: one object shared by every context, which trace_context never changes in place.
+_CTX: contextvars.ContextVar[Mapping[str, Any]] = contextvars.ContextVar(
+    "prompt_trace_ctx", default=MappingProxyType({})
+)
 _lock = threading.Lock()
 _sink_path: Path | None = None
 

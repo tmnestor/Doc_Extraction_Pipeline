@@ -20,9 +20,7 @@ from typing import Any
 
 import pytest
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "reference"))
-
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "reference"))
 
 from bench import AN_ENGINE_ON_EACH_CARD, KINDS, ONE_ENGINE, Bench, Stopped, preprocess_checked
 

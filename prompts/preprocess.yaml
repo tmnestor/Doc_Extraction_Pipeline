@@ -1,9 +1,12 @@
 # The question the preprocess task puts first, about each photograph once its rows of print run across it:
 # is it the right way up, or upside down? The reply read is YES or NO. On NO the photograph is turned
-# half way round before anything else is asked about it.
+# half way round before anything else is asked about it. It says that tilted print counts as the right
+# way up: asked only whether the print could be read without turning the image, the 31B answered NO of
+# group photographs holding a receipt tilted 20 to 25 degrees, and they were turned upside down.
 upright: |
-  Is the printed text the right way up, so that it can be
-  read without turning the image? Answer YES or NO.
+  Is the printed text the right way up rather than upside down?
+  Text that is only tilted a little counts as the right way up.
+  Answer YES or NO.
 
 # The question the preprocess task then puts about each photograph. The reply read is a JSON list
 # of {"box_2d": [ymin, xmin, ymax, xmax]} on a 0 to 1000 scale, one object for each receipt.

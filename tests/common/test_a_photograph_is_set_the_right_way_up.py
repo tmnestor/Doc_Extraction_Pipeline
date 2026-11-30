@@ -87,10 +87,18 @@ def test_the_models_answer_is_read_as_yes_no_or_neither(reply: str, upright: boo
 
 
 def test_the_shipped_question_is_the_one_that_was_measured() -> None:
-    """As put to the 31B on 27 November 2026: right on 1,024 of 1,024 pages upright or upside down."""
+    """As put to the 31B on 30 November 2026.
+
+    The question shipped before it, which asked whether the print could be read without turning the
+    image, was right on 1,024 of 1,024 single pages upright or upside down, but answered NO of 29 of 133
+    upright group photographs, each holding a receipt tilted 20 to 25 degrees, and so turned them upside
+    down. This one turned none of the 133, and was right on all 411 single receipts cut from them, shown
+    the right way up or upside down.
+    """
     assert PromptCatalog().preprocess_prompt("upright") == (
-        "Is the printed text the right way up, so that it can be\n"
-        "read without turning the image? Answer YES or NO."
+        "Is the printed text the right way up rather than upside down?\n"
+        "Text that is only tilted a little counts as the right way up.\n"
+        "Answer YES or NO."
     )
 
 

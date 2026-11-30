@@ -52,7 +52,11 @@ import numpy as np
 from PIL import Image
 
 from common.sheet_finder import (
+    LETTER_MIN_AREA,
+    LETTER_MIN_COUNT,
+    LETTER_PX,
     FinderParams,
+    dark_marks,
     find_sheet_by_paper,
     find_sheets,
     print_marks,
@@ -100,10 +104,9 @@ class PreprocessConfig:
             cluttered or pale surface, where the desk method cannot.
         rectify_paper_min_fit: The paper method's sheet must agree with its quadrilateral at least this well.
         upright_max_tokens: Longest reply allowed to the question of whether the print is the right way up.
-        upright_strip_heights: To tell whether a photograph lies on its side, its print is summed along
-            strips this many text heights wide. Narrow, so that a tilted row stays within its own band.
-        upright_smooth_heights: Each strip's profile is compared with itself smoothed over this many text
-            heights.
+        upright_letter_size: To tell whether a photograph lies on its side, a dark mark is taken for a letter
+            when its longest side is within these shares of the median letter-sized mark's.
+        upright_neighbours: How many of each letter's nearest letters say which way the rows run.
     """
 
     max_tokens: int = 400
@@ -125,8 +128,8 @@ class PreprocessConfig:
     rectify_paper_model: bool = True
     rectify_paper_min_fit: float = 0.97
     upright_max_tokens: int = 10
-    upright_strip_heights: float = 12.0
-    upright_smooth_heights: float = 4.0
+    upright_letter_size: tuple[float, float] = (0.5, 2.0)
+    upright_neighbours: int = 2
 
 
 @dataclass(frozen=True)
@@ -316,43 +319,69 @@ def box_within(box: Box, rectangle: tuple[int, int, int, int], width: int, heigh
     )
 
 
-def _print_of(image: Image.Image, finder: FinderParams) -> tuple[np.ndarray, float]:
-    """An image's print marks and text height, at the finder's working size."""
+def _working_grey(image: Image.Image, finder: FinderParams) -> np.ndarray:
+    """An image in grey at the finder's working size: no larger than its long edge."""
     rgb = np.asarray(image.convert("RGB"))
     scale = min(1.0, finder.work_long_edge / max(rgb.shape[:2]))
     if scale < 1:
         rgb = cv2.resize(rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    return print_marks(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), finder)
+    return cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
 
 
-def _alternation(marks: np.ndarray, text_height: float, config: PreprocessConfig) -> float:
-    """How sharply print and gap alternate down an image of print marks, for each unit of print."""
-    ink = (marks > 0).astype(np.float32)
-    strip = max(round(config.upright_strip_heights * text_height), 8)
-    window = max(round(config.upright_smooth_heights * text_height) | 1, 3)
-    if window > ink.shape[0]:
-        return 0.0
-    box = np.ones(window, dtype=np.float32) / window
-    energy = inked = 0.0
-    for left in range(0, ink.shape[1], strip):
-        part = ink[:, left : left + strip]
-        if part.shape[1] < strip // 2:
-            continue
-        profile = part.mean(axis=1)
-        energy += float(((profile - np.convolve(profile, box, mode="same")) ** 2).sum())
-        inked += float(profile.sum())
-    return energy / inked if inked else 0.0
+def _print_of(image: Image.Image, finder: FinderParams) -> tuple[np.ndarray, float]:
+    """An image's print marks and text height, at the finder's working size."""
+    return print_marks(_working_grey(image, finder), finder)
+
+
+def _letter_centres(image: Image.Image, finder: FinderParams, config: PreprocessConfig) -> np.ndarray:
+    """The centres (x, y) of an image's letters, found the same whichever way the image lies.
+
+    A mark is judged by its longest side, which a quarter turn does not change: the print finder's
+    marks are kept or dropped by a text height measured up the image, and so are not.
+    """
+    _, _, stats, centres = cv2.connectedComponentsWithStats(
+        dark_marks(_working_grey(image, finder), finder), connectivity=8
+    )
+    longest = np.maximum(stats[1:, cv2.CC_STAT_WIDTH], stats[1:, cv2.CC_STAT_HEIGHT])
+    could_be = (
+        (longest >= LETTER_PX[0])
+        & (longest <= LETTER_PX[1])
+        & (stats[1:, cv2.CC_STAT_AREA] >= LETTER_MIN_AREA)
+    )
+    if could_be.sum() < LETTER_MIN_COUNT:
+        return np.empty((0, 2))
+    size = float(np.median(longest[could_be]))
+    smallest, largest = config.upright_letter_size
+    letter = could_be & (longest >= smallest * size) & (longest <= largest * size)
+    return centres[1:][letter]
+
+
+def _nearest(points: np.ndarray, count: int) -> np.ndarray:
+    """For each point, the indices of its `count` nearest other points, a block of points at a time."""
+    found = []
+    for start in range(0, len(points), 512):
+        block = points[start : start + 512]
+        distance = ((block[:, None, :] - points[None, :, :]) ** 2).sum(axis=2)
+        distance[np.arange(len(block)), np.arange(start, start + len(block))] = np.inf
+        nearest = np.argpartition(distance, count - 1, axis=1)[:, :count]
+        found.append(nearest)
+    return np.concatenate(found)
 
 
 def lies_on_its_side(image: Image.Image, finder: FinderParams, config: PreprocessConfig) -> bool:
     """Whether the rows of print in an image run up it and not across it.
 
-    Print is rows of letters with gaps between the rows. Down a page that is the right way up, or upside
-    down, print and gap alternate sharply from row to row; across it they do not, since the letters of
-    different rows do not line up. On a page lying on its side it is the other way about. Measured on
-    27 November 2026 on 2,151 images of eight sets, each as it was and turned a quarter: right both ways
-    on 2,147. It cannot tell the right way up from upside down: that is asked of the model
-    (`said_upright`).
+    Within a row of print, letters stand about half a text height apart; from one row to the next, about
+    one and a half. So a letter's nearest letters stand beside it far more often than above or below it,
+    whether the page is the right way up or upside down, and above or below it on a page lying on its
+    side. This holds for monospaced letters, which stand in columns, and for the dashes of a rule. Each
+    letter's nearest letters vote, each for the axis it lies nearer, and the rows run whichever way more
+    votes go. Measured on 30 November 2026 on 2,284 images of ten sets, each as it was and turned a
+    quarter (Doc_Extraction_Evaluation, prototypes/which_way_up/neighbour_direction.py): wrong on 4 of
+    4,568, against 19 for the test it replaced (how sharply print and gap alternate down the image and
+    across it), which took the columns of monospaced letters and the dashes of rules for rows and was
+    wrong on group photographs of tilted receipts. It cannot tell the right way up from upside down: that
+    is asked of the model (`said_upright`).
 
     Args:
         image: The photograph.
@@ -362,10 +391,12 @@ def lies_on_its_side(image: Image.Image, finder: FinderParams, config: Preproces
     Returns:
         True when the rows run up the image. False when they run across it, or there is no print to say.
     """
-    marks, text_height = _print_of(image, finder)
-    if not text_height:
+    letters = _letter_centres(image, finder, config)
+    if len(letters) < max(LETTER_MIN_COUNT, config.upright_neighbours + 1):
         return False
-    return _alternation(marks.T, text_height, config) > _alternation(marks, text_height, config)
+    step = letters[_nearest(letters, config.upright_neighbours)] - letters[:, None, :]
+    across, up = np.abs(step[..., 0]), np.abs(step[..., 1])
+    return int((up > across).sum()) > int((across > up).sum())
 
 
 def said_upright(reply: str) -> bool | None:

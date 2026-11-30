@@ -54,6 +54,39 @@ def test_rows_tilted_a_few_degrees_are_still_told() -> None:
     assert lies_on_its_side(tilted.rotate(90, expand=True), FINDER, CONFIG) is True
 
 
+def monospaced_page(row_pitch: int, rule_every: int) -> Image.Image:
+    """A till receipt's print: every letter in the same columns, rows set close, and a dashed rule in place
+    of every `rule_every`-th row (0: none)."""
+    page = Image.new("RGB", (400, 640), "white")
+    for row, top in enumerate(range(40, 600, row_pitch)):
+        if rule_every and row % rule_every == rule_every - 1:
+            for left in range(24, 370, 9):
+                page.paste((30, 30, 30), (left, top + 4, left + 5, top + 6))
+            continue
+        for left in range(24, 370, 9):
+            if (row * 37 + left) % 7:
+                page.paste((30, 30, 30), (left, top, left + 5, top + 10))
+    return page
+
+
+@pytest.mark.parametrize(
+    ("row_pitch", "rule_every"),
+    [(14, 0), (13, 4)],
+    ids=["rows_four_pixels_apart", "with_a_dashed_rule_every_fourth_row"],
+)
+def test_monospaced_print_and_dashed_rules_are_not_taken_for_rows_up_the_page(
+    row_pitch: int, rule_every: int
+) -> None:
+    """Letters that stand in columns alternate with their gaps across a row nearly as sharply as rows do
+    down a page, and so do the dashes of a rule. Until 30 November 2026 the print was judged by that
+    alternation, and two SROIE receipts printed like this were turned a quarter the wrong way. A letter's
+    nearest letters stand beside it all the same."""
+    page = monospaced_page(row_pitch, rule_every)
+
+    assert lies_on_its_side(page, FINDER, CONFIG) is False
+    assert lies_on_its_side(page.rotate(90, expand=True), FINDER, CONFIG) is True
+
+
 def test_an_image_with_no_print_is_left_as_it_lies() -> None:
     assert lies_on_its_side(Image.new("RGB", (300, 200), "white"), FINDER, CONFIG) is False
 

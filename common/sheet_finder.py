@@ -313,6 +313,30 @@ def desk_distances(rgb: np.ndarray, params: FinderParams) -> tuple[np.ndarray, n
     return lit, shaded, sigma
 
 
+def dark_marks(grey: np.ndarray, params: FinderParams) -> np.ndarray:
+    """Every mark darker than its surroundings, print or not: 255 where dark.
+
+    Args:
+        grey: The working copy in grey, uint8 (H, W).
+        params: The finder's parameters.
+    """
+    return cv2.adaptiveThreshold(
+        grey,
+        255,
+        cv2.ADAPTIVE_THRESH_MEAN_C,
+        cv2.THRESH_BINARY_INV,
+        params.mark_block_px,
+        params.mark_darker_by,
+    )
+
+
+# A dark mark could be a letter when it is this many pixels long and holds this much ink; fewer than
+# LETTER_MIN_COUNT such marks is too few to say anything about the print.
+LETTER_PX = (4, 60)
+LETTER_MIN_AREA = 6
+LETTER_MIN_COUNT = 20
+
+
 def print_marks(grey: np.ndarray, params: FinderParams) -> tuple[np.ndarray, float]:
     """Small dark marks that could be print, and the typical height of one.
 
@@ -324,20 +348,15 @@ def print_marks(grey: np.ndarray, params: FinderParams) -> tuple[np.ndarray, flo
         A mask of the marks (255 where print), and the median height of a letter-sized mark in pixels, or 0.0
         when too few are found to say.
     """
-    ink = cv2.adaptiveThreshold(
-        grey,
-        255,
-        cv2.ADAPTIVE_THRESH_MEAN_C,
-        cv2.THRESH_BINARY_INV,
-        params.mark_block_px,
-        params.mark_darker_by,
-    )
+    ink = dark_marks(grey, params)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
     heights = stats[1:, cv2.CC_STAT_HEIGHT]
     widths = stats[1:, cv2.CC_STAT_WIDTH]
     areas = stats[1:, cv2.CC_STAT_AREA]
-    letter = (heights >= 4) & (heights <= 60) & (widths >= 2) & (areas >= 6)
-    if letter.sum() < 20:
+    letter = (
+        (heights >= LETTER_PX[0]) & (heights <= LETTER_PX[1]) & (widths >= 2) & (areas >= LETTER_MIN_AREA)
+    )
+    if letter.sum() < LETTER_MIN_COUNT:
         return np.zeros_like(ink), 0.0
     text_height = float(np.median(heights[letter]))
     longest = np.maximum(heights, widths)
